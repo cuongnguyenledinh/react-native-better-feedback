@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { en, resolveLocalization } from '../src/localization';
 
 const translations = {

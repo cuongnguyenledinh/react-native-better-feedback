@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { CONTROLS_WIDTH, MARGIN, previewGeometry } from '../src/geometry';
 
 /** The preview's on-screen box, given RN scales around the view's center. */

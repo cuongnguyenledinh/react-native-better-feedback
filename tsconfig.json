@@ -10,7 +10,7 @@
     "noUnusedParameters": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "types": [],
+    "types": ["jest"],
     "paths": { "react-native-better-feedback": ["./src/index.ts"] }
   },
   "include": ["src", "test"]

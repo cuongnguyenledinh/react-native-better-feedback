@@ -1,5 +1,7 @@
 # react-native-better-feedback
 
+[![npm](https://img.shields.io/npm/v/react-native-better-feedback)](https://www.npmjs.com/package/react-native-better-feedback) [![CI](https://github.com/cuongnguyenledinh/react-native-better-feedback/actions/workflows/ci.yml/badge.svg)](https://github.com/cuongnguyenledinh/react-native-better-feedback/actions/workflows/ci.yml) [![license](https://img.shields.io/npm/l/react-native-better-feedback)](LICENSE)
+
 Let users report bugs and ideas by **drawing on a screenshot of your app** and adding a note. You get back the text, an annotated PNG and any extra fields you collect.
 
 Inspired by Flutter's [`feedback`](https://pub.dev/packages/feedback) package, rebuilt for React Native. It works in Expo with no config plugin needed.
@@ -14,12 +16,15 @@ Inspired by Flutter's [`feedback`](https://pub.dev/packages/feedback) package, r
 ## Install
 
 ```sh
+# Expo
+npx expo install react-native-better-feedback react-native-svg react-native-view-shot
+
+# Bare React Native
 npm install react-native-better-feedback react-native-svg react-native-view-shot
-# Expo:
-npx expo install react-native-svg react-native-view-shot
+cd ios && pod install
 ```
 
-iOS (bare React Native): `cd ios && pod install`.
+Requires React Native 0.72+, `react-native-svg` 13+ and `react-native-view-shot` 3.6+. Works in Expo Go.
 
 ## Usage
 
@@ -156,8 +161,8 @@ feedback.show(({ text, screenshot }) => Share.share({ message: text, url: screen
 ```sh
 npm install
 npm run typecheck
-npm test        # unit tests (vitest)
-npm run build   # outputs lib/
+npm test        # Jest + React Native Testing Library
+npm run build   # builds lib/ with react-native-builder-bob
 ```
 
 ### Example app
@@ -176,4 +181,4 @@ The idea, UX and API shape come from [ueman/feedback](https://github.com/ueman/f
 
 ## License
 
-MIT
+[MIT](LICENSE)

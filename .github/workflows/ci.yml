@@ -9,12 +9,22 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            example/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Check the published package contents
+        run: npm pack --dry-run
+      - name: Typecheck the example app
+        working-directory: example
+        run: |
+          npm ci --ignore-scripts
+          npx tsc --noEmit

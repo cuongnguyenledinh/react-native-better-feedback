@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { strokeToPath } from '../src/path';
 
 describe('strokeToPath', () => {
