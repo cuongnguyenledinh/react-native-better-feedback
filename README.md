@@ -85,7 +85,7 @@ The callback runs after the user taps Submit. The overlay is already closing at 
 | `localization` | — | Overrides applied on top of the chosen translation. |
 | `feedbackForm` | text form | `ComponentType<FeedbackFormProps>`. See below. |
 | `screenshot` | `{ result: 'base64', format: 'png' }` | `{ result?: 'base64' \| 'tmpfile' \| 'data-uri', format?: 'png' \| 'jpg', quality?, pixelRatio? }` |
-| `insets` | `{ top: 50, bottom: 20 }` on iOS, `{ top: status bar, bottom: 0 }` on Android | Safe-area space to keep free. Pass `useSafeAreaInsets()` from react-native-safe-area-context if you use it. |
+| `insets` | `{ top: 50, bottom: 20 }` on iOS, `{ top: status bar, bottom: 16 }` on Android | Safe-area space to keep free. Pass `useSafeAreaInsets()` from react-native-safe-area-context if you use it. |
 
 **`FeedbackTheme`** fields:
 - `background`, `appBackground` (fills in behind your app; set it to your app's background color), `sheetColor`, `foregroundColor`, `mutedColor`, `controlsColor`, `activeColor`
@@ -142,7 +142,7 @@ feedback.show(({ text, screenshot }) => Share.share({ message: text, url: screen
 ## Behavior notes
 
 - **Android back button:** in Draw mode it undoes the last stroke. With nothing left to undo, it switches to Navigate. In Navigate it closes the UI.
-- **Keyboard:** the sheet moves above the keyboard. While the UI is open, the app preview keeps its size even if Android resizes the window. The keyboard is closed before the screenshot is taken.
+- **Keyboard:** the sheet moves above the keyboard on iOS and Android, whether or not Android resizes the window for it (edge-to-edge apps on Android 15+ don't). While the UI is open, the app preview keeps its size even if Android resizes the window. The keyboard is closed before the screenshot is taken.
 - **`pixelRatio`:** sets output pixels per point (the Flutter package defaults to 3). If unset, the device's pixel ratio is used.
 
 ## Limitations

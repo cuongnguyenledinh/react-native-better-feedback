@@ -73,7 +73,8 @@ export interface FeedbackProviderProps {
 
 const defaultInsets = {
   top: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight ?? 24),
-  bottom: Platform.OS === 'ios' ? 20 : 0,
+  // Android 15+ draws edge to edge, so the gesture bar sits over the app.
+  bottom: Platform.OS === 'ios' ? 20 : 16,
 };
 
 function deviceLocale(): string | undefined {
@@ -171,10 +172,19 @@ export function FeedbackProvider({
     }
   }, []);
 
-  // On iOS the keyboard covers the window; lift the sheet by its height.
-  // (Android resizes the window instead, which moves the sheet by itself.)
+  // Track how much of the screen the keyboard covers. How far the sheet then
+  // moves depends on whether the window also shrank (see `keyboardOffset`).
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS === 'android') {
+      const show = Keyboard.addListener('keyboardDidShow', (e) =>
+        setKeyboard(e.endCoordinates.height),
+      );
+      const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+      return () => {
+        show.remove();
+        hide.remove();
+      };
+    }
     const animate = (duration: number) => {
       if (!visibleRef.current || duration <= 0) return;
       LayoutAnimation.configureNext({
@@ -313,10 +323,15 @@ export function FeedbackProvider({
   );
 
   const color = theme.drawColors[colorIndex] ?? theme.drawColors[0] ?? '#E53935';
+  // Lift the sheet by the part of the keyboard the window didn't already make
+  // room for: all of it on iOS and edge-to-edge Android, none of it when
+  // Android resizes the window (adjustResize), which moves the sheet anyway.
+  const windowShrink = frozen && live ? Math.max(0, frozen.height - live.height) : 0;
+  const keyboardOffset = Math.max(0, keyboard - windowShrink);
   const sheetMax = geometry
     ? Math.max(
         geometry.sheetHeight,
-        (live?.height ?? frozen!.height) - keyboard - topInset - MARGIN,
+        (live?.height ?? frozen!.height) - keyboardOffset - topInset - MARGIN,
       )
     : 0;
   // While open, the app keeps its frozen size, and so does the wrapper that is
@@ -380,7 +395,7 @@ export function FeedbackProvider({
               theme={theme}
               collapsedHeight={geometry.sheetHeight}
               maxHeight={sheetMax}
-              bottom={keyboard}
+              bottom={keyboardOffset}
               bottomInset={keyboard > 0 ? 0 : bottomInset}
             >
               <Form
