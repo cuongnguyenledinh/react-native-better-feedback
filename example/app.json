@@ -23,6 +23,15 @@
     },
     "experiments": {
       "tsconfigPaths": false
-    }
+    },
+    "plugins": [
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Allow saving feedback screenshots to your photo library."
+        }
+      ]
+    ]
   }
 }

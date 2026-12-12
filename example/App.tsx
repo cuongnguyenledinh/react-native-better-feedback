@@ -1,12 +1,12 @@
-// Drop this into a fresh Expo or React Native app (with react-native-svg and
-// react-native-view-shot installed) to try the library.
+// Example app for react-native-better-feedback. Run it with `npx expo start`.
 import { useState } from 'react';
+import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import {
+  Alert,
   Button,
   Image,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Switch,
   Text,
@@ -20,11 +20,15 @@ import {
   type UserFeedback,
 } from 'react-native-better-feedback';
 
+// A file path rather than base64, so the screenshot can be saved to Photos.
+const screenshotOptions = { result: 'tmpfile' } as const;
+
 export default function App() {
   const [custom, setCustom] = useState(false);
   return (
     <FeedbackProvider
       feedbackForm={custom ? CategoryForm : undefined}
+      screenshot={screenshotOptions}
       translations={{ de: { submitButtonText: 'Senden', draw: 'Zeichnen' } }}
     >
       <Home custom={custom} onCustomChange={setCustom} />
@@ -51,10 +55,9 @@ function Home(props: { custom: boolean; onCustomChange: (v: boolean) => void }) 
       <Button
         title="Give feedback"
         onPress={() =>
-          feedback.show(async (fb) => {
+          feedback.show((fb) => {
+            // A real app would upload it here.
             setLast(fb);
-            // e.g. upload, or hand it to the share sheet:
-            await Share.share({ message: fb.text });
           })
         }
       />
@@ -64,15 +67,36 @@ function Home(props: { custom: boolean; onCustomChange: (v: boolean) => void }) 
           <Text style={styles.h2}>Last feedback</Text>
           <Text>Text: {last.text || '(empty)'}</Text>
           {last.extra && <Text>Extra: {JSON.stringify(last.extra)}</Text>}
-          <Image
-            source={{ uri: `data:image/png;base64,${last.screenshot}` }}
-            style={styles.shot}
-            resizeMode="contain"
-          />
+          <SaveImageButton uri={last.screenshot} />
+          <Image source={{ uri: last.screenshot }} style={styles.shot} resizeMode="contain" />
         </View>
       )}
     </ScrollView>
   );
+}
+
+/** Saves the screenshot to the photo library, asking for add-only access first. */
+function SaveImageButton({ uri }: { uri: string }) {
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { granted } = await requestPermissionsAsync(true);
+      if (!granted) {
+        Alert.alert('No access to Photos', 'Allow adding photos in Settings to save screenshots.');
+        return;
+      }
+      await Asset.create(uri);
+      Alert.alert('Saved', 'The screenshot is in your photo library.');
+    } catch (e) {
+      Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return <Button title={saving ? 'Saving…' : 'Save image'} disabled={saving} onPress={save} />;
 }
 
 /** A custom form: pick a category, then describe it. */
