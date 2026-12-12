@@ -4,11 +4,13 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
 } from 'react';
 import {
   Animated,
   BackHandler,
+  Dimensions,
   Easing,
   Keyboard,
   LayoutAnimation,
@@ -145,7 +147,7 @@ export function FeedbackProvider({
   const [keyboard, setKeyboard] = useState(0);
 
   const progress = useRef(new Animated.Value(0)).current;
-  const captureViewRef = useRef<View>(null);
+  const captureViewRef = useRef<ComponentRef<typeof View>>(null);
   const visibleRef = useRef(false);
   const submittingRef = useRef(false);
   const frozenRef = useRef<Size | null>(null);
@@ -180,16 +182,19 @@ export function FeedbackProvider({
         update: { type: LayoutAnimation.Types.keyboard },
       });
     };
-    const show = Keyboard.addListener('keyboardWillShow', (e) => {
+    // Use how much of the window the keyboard covers, not its height: with a
+    // hardware keyboard, iOS reports a full-height keyboard parked off screen.
+    const change = Keyboard.addListener('keyboardWillChangeFrame', (e) => {
+      const covered = Math.max(0, Dimensions.get('window').height - e.endCoordinates.screenY);
       animate(e.duration);
-      setKeyboard(e.endCoordinates.height);
+      setKeyboard(covered);
     });
     const hide = Keyboard.addListener('keyboardWillHide', (e) => {
       animate(e.duration);
       setKeyboard(0);
     });
     return () => {
-      show.remove();
+      change.remove();
       hide.remove();
     };
   }, []);
@@ -332,7 +337,11 @@ export function FeedbackProvider({
             transform && { transform },
           ]}
         >
-          <View ref={captureViewRef} collapsable={false} style={appSize}>
+          <View
+            ref={captureViewRef}
+            collapsable={false}
+            style={[appSize, visible && { backgroundColor: theme.appBackground }]}
+          >
             {children}
             {visible && (
               <PaintOverlay

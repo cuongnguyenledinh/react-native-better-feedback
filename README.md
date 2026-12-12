@@ -88,7 +88,7 @@ The callback runs after the user taps Submit. The overlay is already closing at 
 | `insets` | `{ top: 50, bottom: 20 }` on iOS, `{ top: status bar, bottom: 0 }` on Android | Safe-area space to keep free. Pass `useSafeAreaInsets()` from react-native-safe-area-context if you use it. |
 
 **`FeedbackTheme`** fields:
-- `background`, `sheetColor`, `foregroundColor`, `mutedColor`, `controlsColor`, `activeColor`
+- `background`, `appBackground` (fills in behind your app; set it to your app's background color), `sheetColor`, `foregroundColor`, `mutedColor`, `controlsColor`, `activeColor`
 - `drawColors` (a `string[]`), `strokeWidth`
 - `inputBackground`, `buttonColor`, `buttonTextColor`
 
@@ -160,7 +160,15 @@ npm test        # unit tests (vitest)
 npm run build   # outputs lib/
 ```
 
-To try it in an app, copy `example/App.tsx` into a fresh Expo app and install the package from this folder.
+### Example app
+
+`example/` is an Expo app that bundles the library straight from `src/`, so edits show up with Fast Refresh. It runs in Expo Go, with no native build needed.
+
+```sh
+cd example
+npm install
+npx expo start --ios   # or --android
+```
 
 ## Credits
 

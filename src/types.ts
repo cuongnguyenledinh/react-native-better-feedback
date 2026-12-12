@@ -53,6 +53,12 @@ export interface FeedbackInsets {
 export interface FeedbackTheme {
   /** Color behind the shrunken app. */
   background: ColorValue;
+  /**
+   * Fills in behind your app while the UI is open, so screens without a
+   * background color don't show through or come out transparent in the
+   * screenshot. Use your app's own background color.
+   */
+  appBackground: ColorValue;
   /** Background of the feedback sheet. */
   sheetColor: ColorValue;
   /** Text and icon color on the sheet and controls. */

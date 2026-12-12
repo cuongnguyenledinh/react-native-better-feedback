@@ -4,6 +4,7 @@ const drawColors = ['#E53935', '#43A047', '#1E88E5', '#FDD835', '#000000'];
 
 export const defaultLightTheme: FeedbackTheme = {
   background: '#9E9E9E',
+  appBackground: '#FFFFFF',
   sheetColor: '#FFFFFF',
   foregroundColor: '#1C1B1F',
   mutedColor: '#757575',
@@ -18,6 +19,7 @@ export const defaultLightTheme: FeedbackTheme = {
 
 export const defaultDarkTheme: FeedbackTheme = {
   background: '#424242',
+  appBackground: '#FFFFFF',
   sheetColor: '#212121',
   foregroundColor: '#F5F5F5',
   mutedColor: '#9E9E9E',

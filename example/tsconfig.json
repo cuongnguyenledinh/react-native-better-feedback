@@ -1,0 +1,15 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    // The library's source lives in ../src: resolve its imports from this app's node_modules.
+    "paths": {
+      "react-native-better-feedback": ["../src/index.ts"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-native": ["./node_modules/react-native/types_generated/index.d.ts"],
+      "react-native-svg": ["./node_modules/react-native-svg"],
+      "react-native-view-shot": ["./node_modules/react-native-view-shot"]
+    }
+  }
+}
