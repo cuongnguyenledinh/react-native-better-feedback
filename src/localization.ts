@@ -9,6 +9,7 @@ export const en: FeedbackLocalization = {
   undo: 'Undo',
   clear: 'Clear',
   close: 'Close',
+  openFeedback: 'Send feedback',
 };
 
 /**

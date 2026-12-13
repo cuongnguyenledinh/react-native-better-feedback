@@ -9,6 +9,7 @@ First release.
 ### Added
 
 - `FeedbackProvider` and `useFeedback()`: shrink the app into a preview, annotate it, and get back `{ text, screenshot, extra }`.
+- Optional side button (`button` prop) that opens feedback from any screen. Users can drag it along either edge.
 - Draw and Navigate modes, color swatches, undo and clear.
 - Draggable bottom sheet that stays above the keyboard on iOS and Android, including edge-to-edge Android 15+.
 - Custom forms through the `feedbackForm` prop, with extra fields returned in `extra`.

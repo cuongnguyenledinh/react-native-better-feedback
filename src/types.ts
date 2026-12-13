@@ -89,6 +89,8 @@ export interface FeedbackLocalization {
   undo: string;
   clear: string;
   close: string;
+  /** Accessibility label of the side button. */
+  openFeedback: string;
 }
 
 export interface ScreenshotOptions {
@@ -103,6 +105,17 @@ export interface ScreenshotOptions {
    * The original Flutter package defaults to 3.
    */
   pixelRatio?: number;
+}
+
+export type FeedbackButtonSide = 'left' | 'right';
+
+export interface FeedbackButtonOptions {
+  /** Runs after the user submits feedback opened from the side button. */
+  onFeedback: OnFeedbackCallback;
+  /** Edge the button starts on. The user can drag it to the other edge. Default `right`. */
+  side?: FeedbackButtonSide;
+  /** Where the button starts, from 0 (top) to 1 (bottom). Default `0.6`. */
+  position?: number;
 }
 
 export interface FeedbackController {

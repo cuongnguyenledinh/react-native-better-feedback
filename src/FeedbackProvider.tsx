@@ -28,11 +28,13 @@ import { ControlsColumn } from './components/ControlsColumn';
 import { DefaultFeedbackForm } from './components/DefaultFeedbackForm';
 import { FeedbackSheet } from './components/FeedbackSheet';
 import { PaintOverlay } from './components/PaintOverlay';
+import { SideButton } from './components/SideButton';
 import { MARGIN, previewGeometry, type Size } from './geometry';
 import { resolveLocalization } from './localization';
 import type { Stroke } from './path';
 import { defaultDarkTheme, defaultLightTheme } from './theme';
 import type {
+  FeedbackButtonOptions,
   FeedbackController,
   FeedbackExtra,
   FeedbackFormComponent,
@@ -69,6 +71,11 @@ export interface FeedbackProviderProps {
    * react-native-safe-area-context if you use it.
    */
   insets?: FeedbackInsets;
+  /**
+   * Shows a small tab on the edge of the screen that opens feedback from any
+   * screen. Users can drag it up and down or to the other edge.
+   */
+  button?: FeedbackButtonOptions;
 }
 
 const defaultInsets = {
@@ -119,6 +126,7 @@ export function FeedbackProvider({
   feedbackForm: Form = DefaultFeedbackForm,
   screenshot: screenshotOptions,
   insets,
+  button,
 }: FeedbackProviderProps) {
   const topInset = insets?.top ?? defaultInsets.top;
   const bottomInset = insets?.bottom ?? defaultInsets.bottom;
@@ -317,6 +325,13 @@ export function FeedbackProvider({
     ];
   }, [geometry, progress]);
 
+  const buttonRef = useRef(button);
+  buttonRef.current = button;
+  const openFromButton = useCallback(
+    () => show((fb) => buttonRef.current?.onFeedback(fb)),
+    [show],
+  );
+
   const controller = useMemo<FeedbackController>(
     () => ({ show, hide, isVisible: visible }),
     [show, hide, visible],
@@ -369,6 +384,20 @@ export function FeedbackProvider({
             )}
           </View>
         </Animated.View>
+
+        {button && live && (
+          <SideButton
+            theme={theme}
+            label={localization.openFeedback}
+            area={live}
+            top={topInset}
+            bottom={bottomInset}
+            initialSide={button.side ?? 'right'}
+            initialPosition={button.position ?? 0.6}
+            onPress={openFromButton}
+            hidden={visible}
+          />
+        )}
 
         {visible && geometry && (
           <Animated.View

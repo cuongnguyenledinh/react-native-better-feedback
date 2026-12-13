@@ -156,3 +156,36 @@ it('switches between draw and navigate modes', async () => {
   await fireEvent.press(screen.getByText('Increment'));
   expect(screen.getByText('Count: 1')).toBeTruthy();
 });
+
+describe('side button', () => {
+  it('is not shown unless the button prop is set', async () => {
+    await setup();
+    expect(screen.queryByLabelText('Send feedback')).toBeNull();
+  });
+
+  it('opens feedback, hides while open and sends results to its callback', async () => {
+    const onButtonFeedback = jest.fn();
+    const { onFeedback } = await setup({ button: { onFeedback: onButtonFeedback } });
+
+    await fireEvent.press(screen.getByLabelText('Send feedback'));
+    expect(screen.getByLabelText('Close')).toBeTruthy();
+    expect(screen.queryByLabelText('Send feedback')).toBeNull();
+
+    await fireEvent.changeText(screen.getByPlaceholderText('Describe the problem or idea'), 'Typo');
+    await fireEvent.press(screen.getByText('Submit'));
+    await settle();
+
+    expect(onButtonFeedback).toHaveBeenCalledWith({
+      text: 'Typo',
+      screenshot: 'BASE64PNG',
+      extra: undefined,
+    });
+    expect(onFeedback).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Send feedback')).toBeTruthy();
+  });
+
+  it('uses the openFeedback string as its label', async () => {
+    await setup({ button: { onFeedback: () => {} }, localization: { openFeedback: 'Feedback geben' } });
+    expect(screen.getByLabelText('Feedback geben')).toBeTruthy();
+  });
+});

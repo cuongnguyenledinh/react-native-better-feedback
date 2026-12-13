@@ -25,20 +25,27 @@ const screenshotOptions = { result: 'tmpfile' } as const;
 
 export default function App() {
   const [custom, setCustom] = useState(false);
+  const [last, setLast] = useState<UserFeedback | null>(null);
   return (
     <FeedbackProvider
+      button={{ onFeedback: setLast }}
       feedbackForm={custom ? CategoryForm : undefined}
       screenshot={screenshotOptions}
       translations={{ de: { submitButtonText: 'Senden', draw: 'Zeichnen' } }}
     >
-      <Home custom={custom} onCustomChange={setCustom} />
+      <Home custom={custom} onCustomChange={setCustom} last={last} onFeedback={setLast} />
     </FeedbackProvider>
   );
 }
 
-function Home(props: { custom: boolean; onCustomChange: (v: boolean) => void }) {
+function Home(props: {
+  custom: boolean;
+  onCustomChange: (v: boolean) => void;
+  last: UserFeedback | null;
+  onFeedback: (fb: UserFeedback) => void;
+}) {
   const feedback = useFeedback();
-  const [last, setLast] = useState<UserFeedback | null>(null);
+  const { last } = props;
   const [count, setCount] = useState(0);
 
   return (
@@ -57,7 +64,7 @@ function Home(props: { custom: boolean; onCustomChange: (v: boolean) => void }) 
         onPress={() =>
           feedback.show((fb) => {
             // A real app would upload it here.
-            setLast(fb);
+            props.onFeedback(fb);
           })
         }
       />

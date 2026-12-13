@@ -4,6 +4,8 @@ export { DefaultFeedbackForm } from './components/DefaultFeedbackForm';
 export { defaultLightTheme, defaultDarkTheme } from './theme';
 export { en, resolveLocalization } from './localization';
 export type {
+  FeedbackButtonOptions,
+  FeedbackButtonSide,
   FeedbackController,
   FeedbackExtra,
   FeedbackFormProps,

@@ -59,6 +59,16 @@ function SettingsScreen() {
 
 The callback runs after the user taps Submit. The overlay is already closing at that point. If the user closes the overlay instead, the callback never runs.
 
+### Side button
+
+To let users send feedback from any screen, turn on the side button. It's a small tab on the edge of the screen. Tapping it opens the feedback UI. Users can drag it up and down, or across to the other edge.
+
+```tsx
+<FeedbackProvider button={{ onFeedback: (fb) => uploadFeedback(fb) }}>
+```
+
+The button hides while the feedback UI is open, so it never shows up in the screenshot. To hide it, for example in production builds, leave the `button` prop out.
+
 ## API
 
 ### `useFeedback()`
@@ -90,6 +100,7 @@ The callback runs after the user taps Submit. The overlay is already closing at 
 | `localization` | — | Overrides applied on top of the chosen translation. |
 | `feedbackForm` | text form | `ComponentType<FeedbackFormProps>`. See below. |
 | `screenshot` | `{ result: 'base64', format: 'png' }` | `{ result?: 'base64' \| 'tmpfile' \| 'data-uri', format?: 'png' \| 'jpg', quality?, pixelRatio? }` |
+| `button` | — | `{ onFeedback, side?: 'left' \| 'right', position? }`. Shows the side button. `side` defaults to `'right'`; `position` is where it starts, from 0 (top) to 1 (bottom), default `0.6`. |
 | `insets` | `{ top: 50, bottom: 20 }` on iOS, `{ top: status bar, bottom: 16 }` on Android | Safe-area space to keep free. Pass `useSafeAreaInsets()` from react-native-safe-area-context if you use it. |
 
 **`FeedbackTheme`** fields:
@@ -100,6 +111,7 @@ The callback runs after the user taps Submit. The overlay is already closing at 
 **`FeedbackLocalization`** keys:
 - `feedbackDescriptionText`, `placeholder`, `submitButtonText`
 - `draw`, `navigate`, `undo`, `clear`, `close`
+- `openFeedback` (the side button's accessibility label)
 
 ### Custom form
 
@@ -152,7 +164,7 @@ feedback.show(({ text, screenshot }) => Share.share({ message: text, url: screen
 
 ## Limitations
 
-- React Native `Modal`s render above everything, including this overlay. Close them before calling `show()`, or render the dialog as a normal view. Flutter's `showDialog` has the same issue.
+- React Native `Modal`s render above everything, including this overlay and the side button. Close them before calling `show()`, or render the dialog as a normal view. Flutter's `showDialog` has the same issue.
 - Some native views can come out blank in the screenshot, notably `SurfaceView`/`TextureView`-based maps, video and camera views on Android. This is a `react-native-view-shot` limitation.
 - Not supported on web.
 

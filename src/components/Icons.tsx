@@ -34,3 +34,6 @@ export const UndoIcon = (p: IconProps) => (
 export const TrashIcon = (p: IconProps) => (
   <Icon {...p} d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
 );
+export const FeedbackIcon = (p: IconProps) => (
+  <Icon {...p} d="M21 14a2 2 0 01-2 2H8l-4 4V6a2 2 0 012-2h13a2 2 0 012 2v8zM8.5 8.5h8M8.5 11.5h5" />
+);
