@@ -69,6 +69,50 @@ To let users send feedback from any screen, turn on the side button. It's a smal
 
 The button hides while the feedback UI is open, so it never shows up in the screenshot. To hide it, for example in production builds, leave the `button` prop out.
 
+### What's in a report
+
+Besides the text and screenshot, every report carries:
+
+- **`metadata`:** platform, OS version, device (model on Android), React Native version, window and screen size (`windowSize`, `screenSize`), pixel ratio, font scale, color scheme, locale and time. Add your own with the `metadata` prop: app version, build, user ID, current screen.
+- **`logs`:** recent breadcrumbs, plus console output if you turn it on.
+- **`screenshots`:** every screenshot in the report. The **Add screenshot** button in the controls saves the current one (with its drawings) and switches to Navigate, so the user can go to the next screen and capture that too.
+
+```tsx
+import { FeedbackProvider, addBreadcrumb } from 'react-native-better-feedback';
+
+<FeedbackProvider
+  logs={{ console: true }}
+  metadata={() => ({
+    appVersion: Application.nativeApplicationVersion,
+    build: Application.nativeBuildVersion,
+    userId: auth.currentUser?.id,
+    screen: navigationRef.getCurrentRoute()?.name,
+  })}
+>
+
+// Anywhere, including outside components:
+addBreadcrumb('Opened checkout', { items: cart.length });
+```
+
+With React Navigation, record screen changes as breadcrumbs:
+
+```tsx
+<NavigationContainer
+  ref={navigationRef}
+  onStateChange={() => addBreadcrumb(`Screen: ${navigationRef.getCurrentRoute()?.name}`)}
+>
+```
+
+**No reporting tool yet?** Set `reportImage` and each report also comes with `reportImage`: a single image with the text, the screenshots, any extra form fields, the metadata and the last 40 log entries. Testers can save it to Photos or share it in a chat, and nothing gets lost along the way.
+
+```tsx
+<FeedbackProvider reportImage screenshot={{ result: 'tmpfile' }}>
+…
+feedback.show(({ reportImage }) => Share.share({ url: reportImage! }));
+```
+
+Logs are kept in memory only, up to `logs.maxEntries` (default 100), and are not cleared after a report. Console output is still printed as usual. Logs and metadata can contain personal data, so review what you send and where.
+
 ## API
 
 ### `useFeedback()`
@@ -79,13 +123,25 @@ The button hides while the feedback UI is open, so it never shows up in the scre
 | `hide()` | Closes it without submitting. |
 | `isVisible` | Whether the UI is open. |
 
+### Logs
+
+| Function | Description |
+| --- | --- |
+| `addBreadcrumb(message, data?)` | Records a step the user took. Works outside components too. |
+| `getLogs()` | A copy of the recorded entries, oldest first. |
+| `clearLogs()` | Removes all recorded entries. |
+
 ### `UserFeedback`
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `text` | `string` | What the user typed. |
-| `screenshot` | `string` | Base64 (default), a `file://` URI or a data URI, depending on `screenshot.result`. |
+| `screenshot` | `string` | The first screenshot. Base64 (default), a `file://` URI or a data URI, depending on `screenshot.result`. |
+| `screenshots` | `string[]` | All screenshots, in the order they were taken. |
 | `extra` | `Record<string, unknown>?` | Values a custom form passed to `submit`. |
+| `metadata` | `FeedbackMetadata` | Device and app details, plus what the `metadata` prop returned. |
+| `reportImage` | `string?` | With the `reportImage` prop: the whole report as one image, in the same format as the screenshots. `undefined` if it couldn't be created. |
+| `logs` | `FeedbackLogEntry[]` | `{ level, message, timestamp, data? }`, oldest first. `level` is `'breadcrumb'` or a console level. |
 
 ### `<FeedbackProvider>` props
 
@@ -101,6 +157,10 @@ The button hides while the feedback UI is open, so it never shows up in the scre
 | `feedbackForm` | text form | `ComponentType<FeedbackFormProps>`. See below. |
 | `screenshot` | `{ result: 'base64', format: 'png' }` | `{ result?: 'base64' \| 'tmpfile' \| 'data-uri', format?: 'png' \| 'jpg', quality?, pixelRatio? }` |
 | `button` | — | `{ onFeedback, side?: 'left' \| 'right', position? }`. Shows the side button. `side` defaults to `'right'`; `position` is where it starts, from 0 (top) to 1 (bottom), default `0.6`. |
+| `metadata` | — | `() => Record<string, unknown>`, may be async. Merged into `metadata` on submit. If it throws, the report is still sent, with `metadataError`. |
+| `logs` | breadcrumbs only | `{ console?: boolean, maxEntries?: number }`. `console: true` records `console.log`, `info`, `warn`, `error` and `debug`. |
+| `reportImage` | `false` | Also create `reportImage`, one image with the whole report. |
+| `maxScreenshots` | `5` | Most screenshots per report. `1` hides the Add screenshot button. |
 | `insets` | `{ top: 50, bottom: 20 }` on iOS, `{ top: status bar, bottom: 16 }` on Android | Safe-area space to keep free. Pass `useSafeAreaInsets()` from react-native-safe-area-context if you use it. |
 
 **`FeedbackTheme`** fields:
@@ -111,7 +171,7 @@ The button hides while the feedback UI is open, so it never shows up in the scre
 **`FeedbackLocalization`** keys:
 - `feedbackDescriptionText`, `placeholder`, `submitButtonText`
 - `draw`, `navigate`, `undo`, `clear`, `close`
-- `openFeedback` (the side button's accessibility label)
+- `openFeedback` (the side button's accessibility label), `addScreenshot`
 
 ### Custom form
 

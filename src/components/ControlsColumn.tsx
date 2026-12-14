@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { FeedbackLocalization, FeedbackMode, FeedbackTheme } from '../types';
-import { CloseIcon, PencilIcon, PointerIcon, TrashIcon, UndoIcon } from './Icons';
+import {
+  AddScreenshotIcon,
+  CloseIcon,
+  PencilIcon,
+  PointerIcon,
+  TrashIcon,
+  UndoIcon,
+} from './Icons';
 import { CONTROLS_WIDTH } from '../geometry';
 
 interface Props {
@@ -15,6 +22,11 @@ interface Props {
   onUndo: () => void;
   onClear: () => void;
   onClose: () => void;
+  /** Omit to hide the Add screenshot button. */
+  onAddScreenshot?: () => void;
+  canAddScreenshot?: boolean;
+  /** Screenshots saved so far, shown as a badge. */
+  screenshotCount?: number;
   top: number;
   right: number;
   maxHeight: number;
@@ -91,6 +103,28 @@ export function ControlsColumn(props: Props) {
         <Button label={t.clear} onPress={props.onClear} disabled={!props.canUndo}>
           <TrashIcon color={fg} />
         </Button>
+        {props.onAddScreenshot && (
+          <>
+            <View style={[styles.divider, { backgroundColor: theme.mutedColor }]} />
+            <Button
+              label={t.addScreenshot}
+              onPress={props.onAddScreenshot}
+              disabled={!props.canAddScreenshot}
+            >
+              <AddScreenshotIcon color={fg} />
+              {!!props.screenshotCount && (
+                <View
+                  style={[styles.badge, { backgroundColor: theme.activeColor }]}
+                  pointerEvents="none"
+                >
+                  <Text style={[styles.badgeText, { color: theme.buttonTextColor }]}>
+                    {props.screenshotCount}
+                  </Text>
+                </View>
+              )}
+            </Button>
+          </>
+        )}
       </ScrollView>
     </View>
   );
@@ -153,4 +187,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   swatch: { width: 24, height: 24, borderRadius: 12 },
+  badge: {
+    position: 'absolute',
+    top: 2,
+    right: 0,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 10, fontWeight: '700' },
 });

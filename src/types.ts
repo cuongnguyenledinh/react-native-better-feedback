@@ -9,16 +9,67 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 /** Free-form values a custom feedback form can attach to the result. */
 export type FeedbackExtra = Record<string, unknown>;
 
+export interface FeedbackMetadata {
+  /** `ios` or `android`. */
+  platform: string;
+  osVersion: string;
+  /** Manufacturer and model on Android; `phone` or `pad` on iOS. */
+  device?: string;
+  reactNativeVersion?: string;
+  /** Window and screen size in points. */
+  windowSize: { width: number; height: number };
+  screenSize: { width: number; height: number };
+  pixelRatio: number;
+  /** The user's text size setting; 1 is the default. */
+  fontScale: number;
+  colorScheme: 'light' | 'dark' | null;
+  locale?: string;
+  /** When the feedback was submitted, as an ISO 8601 string. */
+  timestamp: string;
+  /** Values returned by the provider's `metadata` prop. */
+  [key: string]: unknown;
+}
+
+export type FeedbackLogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'breadcrumb';
+
+export interface FeedbackLogEntry {
+  level: FeedbackLogLevel;
+  message: string;
+  /** ISO 8601 string. */
+  timestamp: string;
+  /** Data passed to `addBreadcrumb`. */
+  data?: Record<string, unknown>;
+}
+
+export interface FeedbackLogOptions {
+  /** Record `console.log`, `info`, `warn`, `error` and `debug` output. Default `false`. */
+  console?: boolean;
+  /** How many entries to keep; older ones are dropped. Default `100`. */
+  maxEntries?: number;
+}
+
 export interface UserFeedback {
   /** The text the user entered. */
   text: string;
   /**
-   * The annotated screenshot. Its shape depends on the provider's
+   * The first annotated screenshot. Its shape depends on the provider's
    * `screenshot.result` option: base64 (default), a temp-file URI or a data URI.
    */
   screenshot: string;
+  /** Every screenshot in the report, in the order they were taken. */
+  screenshots: string[];
   /** Extra values supplied by a custom feedback form. */
   extra?: FeedbackExtra;
+  /** Device and app details, plus whatever the `metadata` prop returns. */
+  metadata: FeedbackMetadata;
+  /** Recent breadcrumbs and, with `logs.console`, console output. Oldest first. */
+  logs: FeedbackLogEntry[];
+  /**
+   * With the provider's `reportImage` prop: one image with the text, screenshots,
+   * extra fields, metadata and recent logs. Same format as the screenshots.
+   * Missing if it could not be created.
+   */
+  reportImage?: string;
 }
 
 /** Called after the user submits. Not called if the user closes the overlay. */
@@ -32,6 +83,8 @@ export interface FeedbackFormProps {
   submit: OnSubmit;
   /** True while the screenshot is being captured. */
   isSubmitting: boolean;
+  /** How many screenshots were saved with Add screenshot, not counting the current one. */
+  screenshotCount: number;
   theme: FeedbackTheme;
   localization: FeedbackLocalization;
 }
@@ -91,6 +144,8 @@ export interface FeedbackLocalization {
   close: string;
   /** Accessibility label of the side button. */
   openFeedback: string;
+  /** Saves the current screenshot and starts another. */
+  addScreenshot: string;
 }
 
 export interface ScreenshotOptions {

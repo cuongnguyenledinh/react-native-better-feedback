@@ -28,9 +28,12 @@ import { ControlsColumn } from './components/ControlsColumn';
 import { DefaultFeedbackForm } from './components/DefaultFeedbackForm';
 import { FeedbackSheet } from './components/FeedbackSheet';
 import { PaintOverlay } from './components/PaintOverlay';
+import { ReportCard, type ReportData } from './components/ReportCard';
 import { SideButton } from './components/SideButton';
 import { MARGIN, previewGeometry, type Size } from './geometry';
 import { resolveLocalization } from './localization';
+import { captureConsole, getLogs, setMaxLogEntries } from './logs';
+import { collectMetadata } from './metadata';
 import type { Stroke } from './path';
 import { defaultDarkTheme, defaultLightTheme } from './theme';
 import type {
@@ -40,6 +43,7 @@ import type {
   FeedbackFormComponent,
   FeedbackInsets,
   FeedbackLocalization,
+  FeedbackLogOptions,
   FeedbackMode,
   FeedbackTheme,
   OnFeedbackCallback,
@@ -76,6 +80,24 @@ export interface FeedbackProviderProps {
    * screen. Users can drag it up and down or to the other edge.
    */
   button?: FeedbackButtonOptions;
+  /**
+   * Extra details to attach to every report, such as app version, build,
+   * user ID or the current screen. Called on submit; may be async.
+   */
+  metadata?: () => Record<string, unknown> | Promise<Record<string, unknown>>;
+  /** Log capture. Breadcrumbs are always kept; console output only with `console: true`. */
+  logs?: FeedbackLogOptions;
+  /**
+   * Most screenshots in one report. Above 1, an Add screenshot button saves the
+   * current one and lets the user move on to the next. Default 5.
+   */
+  maxScreenshots?: number;
+  /**
+   * Also create `reportImage`: one image with the text, screenshots, metadata
+   * and recent logs, for sharing or saving when no reporting tool is set up.
+   * Default `false`.
+   */
+  reportImage?: boolean;
 }
 
 const defaultInsets = {
@@ -127,6 +149,10 @@ export function FeedbackProvider({
   screenshot: screenshotOptions,
   insets,
   button,
+  metadata: getMetadata,
+  logs: logOptions,
+  maxScreenshots = 5,
+  reportImage: makeReportImage = false,
 }: FeedbackProviderProps) {
   const topInset = insets?.top ?? defaultInsets.top;
   const bottomInset = insets?.bottom ?? defaultInsets.bottom;
@@ -139,9 +165,10 @@ export function FeedbackProvider({
     return defaultDarkTheme;
   }, [dark, lightOverrides, darkOverrides]);
 
+  const resolvedLocale = locale ?? deviceLocale();
   const localization = useMemo(
-    () => resolveLocalization(locale ?? deviceLocale(), translations, localizationOverrides),
-    [locale, translations, localizationOverrides],
+    () => resolveLocalization(resolvedLocale, translations, localizationOverrides),
+    [resolvedLocale, translations, localizationOverrides],
   );
 
   const [visible, setVisible] = useState(false);
@@ -149,6 +176,12 @@ export function FeedbackProvider({
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [colorIndex, setColorIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  // Screenshots saved with Add screenshot; the one on screen is captured on submit.
+  const [pages, setPages] = useState<string[]>([]);
+  const [report, setReport] = useState<ReportData | null>(null);
+  const reportViewRef = useRef<ComponentRef<typeof View>>(null);
+  const reportReadyRef = useRef<(() => void) | null>(null);
   // `frozen` sizes the app and the preview. While the UI is open it ignores the
   // root shrinking (Android keyboard resize), so the app doesn't jump or relayout.
   const [frozen, setFrozen] = useState<Size | null>(null);
@@ -158,12 +191,32 @@ export function FeedbackProvider({
   const progress = useRef(new Animated.Value(0)).current;
   const captureViewRef = useRef<ComponentRef<typeof View>>(null);
   const visibleRef = useRef(false);
-  const submittingRef = useRef(false);
+  // Set while a screenshot is being captured, for submit or Add screenshot.
+  const busyRef = useRef(false);
+  const pagesRef = useRef<string[]>([]);
+  const flash = useRef(new Animated.Value(0)).current;
   const frozenRef = useRef<Size | null>(null);
   frozenRef.current = frozen;
   const onFeedbackRef = useRef<OnFeedbackCallback | null>(null);
   const initialModeRef = useRef(initialMode);
   initialModeRef.current = initialMode;
+
+  const captureConsoleOutput = !!logOptions?.console;
+  const maxLogEntries = logOptions?.maxEntries;
+  useEffect(() => {
+    if (maxLogEntries) setMaxLogEntries(maxLogEntries);
+  }, [maxLogEntries]);
+  useEffect(() => (captureConsoleOutput ? captureConsole() : undefined), [captureConsoleOutput]);
+
+  const getMetadataRef = useRef(getMetadata);
+  getMetadataRef.current = getMetadata;
+  const localeRef = useRef(resolvedLocale);
+  localeRef.current = resolvedLocale;
+
+  const setSavedPages = useCallback((next: string[]) => {
+    pagesRef.current = next;
+    setPages(next);
+  }, []);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -225,6 +278,7 @@ export function FeedbackProvider({
       Keyboard.dismiss();
       setMode(initialModeRef.current);
       setStrokes([]);
+      setSavedPages([]);
       setVisible(true);
       Animated.timing(progress, {
         toValue: 1,
@@ -233,7 +287,7 @@ export function FeedbackProvider({
         useNativeDriver: true,
       }).start();
     },
-    [progress],
+    [progress, setSavedPages],
   );
 
   const hide = useCallback(() => {
@@ -249,49 +303,130 @@ export function FeedbackProvider({
       if (!finished || visibleRef.current) return; // re-opened mid-animation
       setVisible(false);
       setStrokes([]);
+      setSavedPages([]);
       onFeedbackRef.current = null;
     });
-  }, [progress]);
+  }, [progress, setSavedPages]);
+
+  /** Capture the preview with its drawings, after the keyboard has gone. */
+  const output = useMemo(() => {
+    const { result = 'base64', format = 'png', quality = 1 } = screenshotOptions ?? {};
+    return { result, format, quality } as const;
+  }, [screenshotOptions]);
+
+  const capture = useCallback(async () => {
+    Keyboard.dismiss();
+    await keyboardHidden();
+    await nextFrame();
+    await nextFrame();
+
+    const { result, format, quality } = output;
+    const pixelRatio = screenshotOptions?.pixelRatio;
+    const size = frozenRef.current;
+    let dims: { width: number; height: number } | undefined;
+    if (pixelRatio && size) {
+      // view-shot takes points on iOS (rendered at device scale) but pixels on Android.
+      const factor = Platform.OS === 'ios' ? pixelRatio / PixelRatio.get() : pixelRatio;
+      dims = {
+        width: Math.round(size.width * factor),
+        height: Math.round(size.height * factor),
+      };
+    }
+    return captureRef(captureViewRef, { result, format, quality, ...dims });
+  }, [output, screenshotOptions?.pixelRatio]);
+
+  /** Render the report card off screen, wait for its images, capture it. */
+  const captureReport = useCallback(
+    async (data: Omit<ReportData, 'screenshots' | 'aspect'>, screenshots: string[]) => {
+      const { result, format, quality } = output;
+      const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+      const toUri = (s: string) => (result === 'base64' ? `data:${mime};base64,${s}` : s);
+      const size = frozenRef.current;
+      try {
+        const ready = new Promise<void>((resolve) => {
+          reportReadyRef.current = resolve;
+        });
+        setReport({
+          ...data,
+          screenshots: screenshots.map(toUri),
+          aspect: size ? size.width / size.height : 0.5,
+        });
+        await Promise.race([ready, new Promise<void>((r) => setTimeout(r, 3000))]);
+        await nextFrame();
+        await nextFrame();
+        return await captureRef(reportViewRef, { result, format, quality });
+      } catch (e) {
+        console.warn('[react-native-better-feedback] Could not create the report image', e);
+        return undefined;
+      } finally {
+        reportReadyRef.current = null;
+        setReport(null);
+      }
+    },
+    [output],
+  );
+  const onReportReady = useCallback(() => reportReadyRef.current?.(), []);
+
+  const canAddScreenshot = pages.length < maxScreenshots - 1;
+
+  const addScreenshot = useCallback(async () => {
+    if (busyRef.current || !visibleRef.current) return;
+    if (pagesRef.current.length >= maxScreenshots - 1) return;
+    busyRef.current = true;
+    setCapturing(true);
+    try {
+      const shot = await capture();
+      setSavedPages([...pagesRef.current, shot]);
+      setStrokes([]);
+      // Usually the next screenshot is of another screen, so let them go there.
+      setMode('navigate');
+      flash.setValue(1);
+      Animated.timing(flash, { toValue: 0, duration: 350, useNativeDriver: true }).start();
+    } catch (e) {
+      console.warn('[react-native-better-feedback] Could not capture screenshot', e);
+    } finally {
+      busyRef.current = false;
+      setCapturing(false);
+    }
+  }, [capture, maxScreenshots, setSavedPages, flash]);
 
   const submit = useCallback(
     async (text: string, extra?: FeedbackExtra) => {
-      if (submittingRef.current || !visibleRef.current) return;
-      submittingRef.current = true;
+      if (busyRef.current || !visibleRef.current) return;
+      busyRef.current = true;
       setSubmitting(true);
       try {
-        Keyboard.dismiss();
-        await keyboardHidden();
-        await nextFrame();
-        await nextFrame();
-
-        const { result = 'base64', format = 'png', quality = 1, pixelRatio } =
-          screenshotOptions ?? {};
-        const size = frozenRef.current;
-        let dims: { width: number; height: number } | undefined;
-        if (pixelRatio && size) {
-          // view-shot takes points on iOS (rendered at device scale) but pixels on Android.
-          const factor = Platform.OS === 'ios' ? pixelRatio / PixelRatio.get() : pixelRatio;
-          dims = {
-            width: Math.round(size.width * factor),
-            height: Math.round(size.height * factor),
-          };
+        const last = await capture();
+        const screenshots = [...pagesRef.current, last];
+        let custom: Record<string, unknown> = {};
+        try {
+          custom = (await getMetadataRef.current?.()) ?? {};
+        } catch (e) {
+          custom = { metadataError: e instanceof Error ? e.message : String(e) };
         }
-        const screenshot = await captureRef(captureViewRef, {
-          result,
-          format,
-          quality,
-          ...dims,
-        });
+        const metadata = { ...collectMetadata(localeRef.current), ...custom };
+        const logs = getLogs();
+        const reportImage = makeReportImage
+          ? await captureReport({ text, metadata, logs, extra }, screenshots)
+          : undefined;
 
         const onFeedback = onFeedbackRef.current;
         hide();
-        await onFeedback?.({ text, screenshot, extra });
+        await onFeedback?.({
+          text,
+          screenshot: screenshots[0]!,
+          screenshots,
+          extra,
+          metadata,
+          logs,
+          ...(makeReportImage && { reportImage }),
+        });
       } finally {
-        submittingRef.current = false;
+        busyRef.current = false;
         setSubmitting(false);
       }
     },
-    [hide, screenshotOptions],
+    [hide, capture, captureReport, makeReportImage],
   );
 
   const undo = useCallback(() => setStrokes((s) => s.slice(0, -1)), []);
@@ -302,7 +437,7 @@ export function FeedbackProvider({
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (submittingRef.current) return true;
+      if (busyRef.current) return true;
       if (mode === 'draw' && strokes.length > 0) undo();
       else if (mode === 'draw') setMode('navigate');
       else hide();
@@ -376,14 +511,27 @@ export function FeedbackProvider({
             {visible && (
               <PaintOverlay
                 strokes={strokes}
-                enabled={mode === 'draw' && !submitting}
+                enabled={mode === 'draw' && !submitting && !capturing}
                 color={color}
                 strokeWidth={theme.strokeWidth}
                 onStrokeEnd={addStroke}
               />
             )}
           </View>
+          {visible && (
+            <Animated.View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, styles.flash, { opacity: flash }]}
+            />
+          )}
         </Animated.View>
+
+        {report && (
+          // Off screen: only captured, never seen.
+          <View style={styles.offscreen} pointerEvents="none">
+            <ReportCard viewRef={reportViewRef} data={report} onReady={onReportReady} />
+          </View>
+        )}
 
         {button && live && (
           <SideButton
@@ -415,7 +563,10 @@ export function FeedbackProvider({
               onUndo={undo}
               onClear={clear}
               onClose={hide}
-              disabled={submitting}
+              onAddScreenshot={maxScreenshots > 1 ? addScreenshot : undefined}
+              canAddScreenshot={canAddScreenshot}
+              screenshotCount={pages.length}
+              disabled={submitting || capturing}
               top={topInset + MARGIN}
               right={MARGIN}
               maxHeight={geometry.availableHeight}
@@ -430,6 +581,7 @@ export function FeedbackProvider({
               <Form
                 submit={submit}
                 isSubmitting={submitting}
+                screenshotCount={pages.length}
                 theme={theme}
                 localization={localization}
               />
@@ -443,4 +595,6 @@ export function FeedbackProvider({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  flash: { backgroundColor: '#FFFFFF' },
+  offscreen: { position: 'absolute', top: 0, left: -100000 },
 });

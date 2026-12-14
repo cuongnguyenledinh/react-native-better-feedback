@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +16,7 @@ import {
 } from 'react-native';
 import {
   FeedbackProvider,
+  addBreadcrumb,
   useFeedback,
   type FeedbackFormProps,
   type UserFeedback,
@@ -22,6 +24,9 @@ import {
 
 // A file path rather than base64, so the screenshot can be saved to Photos.
 const screenshotOptions = { result: 'tmpfile' } as const;
+const logOptions = { console: true };
+// A real app would add its version, build and user here, e.g. from expo-application.
+const metadata = () => ({ appVersion: '1.0.0', screen: 'Home' });
 
 export default function App() {
   const [custom, setCustom] = useState(false);
@@ -29,6 +34,9 @@ export default function App() {
   return (
     <FeedbackProvider
       button={{ onFeedback: setLast }}
+      logs={logOptions}
+      metadata={metadata}
+      reportImage
       feedbackForm={custom ? CategoryForm : undefined}
       screenshot={screenshotOptions}
       translations={{ de: { submitButtonText: 'Senden', draw: 'Zeichnen' } }}
@@ -52,7 +60,14 @@ function Home(props: {
     <ScrollView contentContainerStyle={styles.screen}>
       <Text style={styles.h1}>Feedback demo</Text>
       <Text>The counter keeps its value while the feedback UI is open: {count}</Text>
-      <Button title="Increment" onPress={() => setCount((c) => c + 1)} />
+      <Button
+        title="Increment"
+        onPress={() => {
+          addBreadcrumb('Tapped Increment', { count: count + 1 });
+          setCount((c) => c + 1);
+        }}
+      />
+      <Button title="Log a warning" onPress={() => console.warn('Something looks off', { count })} />
       <TextInput placeholder="Some app input" style={styles.input} />
       <View style={styles.row}>
         <Text>Custom form</Text>
@@ -74,8 +89,28 @@ function Home(props: {
           <Text style={styles.h2}>Last feedback</Text>
           <Text>Text: {last.text || '(empty)'}</Text>
           {last.extra && <Text>Extra: {JSON.stringify(last.extra)}</Text>}
-          <SaveImageButton uri={last.screenshot} />
-          <Image source={{ uri: last.screenshot }} style={styles.shot} resizeMode="contain" />
+          {last.reportImage && (
+            <>
+              <Text style={styles.h3}>Report image</Text>
+              <SaveImageButton uri={last.reportImage} title="Save report image" />
+              <Image source={{ uri: last.reportImage }} style={styles.report} resizeMode="contain" />
+            </>
+          )}
+          <Text style={styles.h3}>Logs ({last.logs.length})</Text>
+          {last.logs.map((l, i) => (
+            <Text key={i} style={styles.mono}>
+              {new Date(l.timestamp).toLocaleTimeString()} [{l.level}] {l.message}
+            </Text>
+          ))}
+          <Text style={styles.h3}>Metadata</Text>
+          <Text style={styles.mono}>{JSON.stringify(last.metadata, null, 2)}</Text>
+          <Text style={styles.h3}>Screenshots ({last.screenshots.length})</Text>
+          {last.screenshots.map((uri, i) => (
+            <View key={uri} style={styles.result}>
+              <SaveImageButton uri={uri} title={`Save image ${i + 1}`} />
+              <Image source={{ uri }} style={styles.shot} resizeMode="contain" />
+            </View>
+          ))}
         </View>
       )}
     </ScrollView>
@@ -83,7 +118,7 @@ function Home(props: {
 }
 
 /** Saves the screenshot to the photo library, asking for add-only access first. */
-function SaveImageButton({ uri }: { uri: string }) {
+function SaveImageButton({ uri, title = 'Save image' }: { uri: string; title?: string }) {
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -103,7 +138,7 @@ function SaveImageButton({ uri }: { uri: string }) {
     }
   };
 
-  return <Button title={saving ? 'Saving…' : 'Save image'} disabled={saving} onPress={save} />;
+  return <Button title={saving ? 'Saving…' : title} disabled={saving} onPress={save} />;
 }
 
 /** A custom form: pick a category, then describe it. */
@@ -143,9 +178,12 @@ const styles = StyleSheet.create({
   screen: { padding: 24, paddingTop: 72, gap: 16 },
   h1: { fontSize: 28, fontWeight: '700' },
   h2: { fontSize: 18, fontWeight: '600' },
+  h3: { fontSize: 15, fontWeight: '600', marginTop: 8 },
+  mono: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 11 },
   input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#ccc' },
   result: { gap: 8 },
   shot: { width: '100%', height: 400, backgroundColor: '#eee' },
+  report: { width: '100%', aspectRatio: 0.5, backgroundColor: '#eee' },
 });

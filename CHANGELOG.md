@@ -10,6 +10,10 @@ First release.
 
 - `FeedbackProvider` and `useFeedback()`: shrink the app into a preview, annotate it, and get back `{ text, screenshot, extra }`.
 - Optional side button (`button` prop) that opens feedback from any screen. Users can drag it along either edge.
+- Device and app metadata in every report, plus your own values through the `metadata` prop.
+- Breadcrumbs (`addBreadcrumb`) and optional console capture (`logs` prop), sent with each report.
+- Several screenshots per report with the Add screenshot button (`maxScreenshots` prop).
+- Optional report image (`reportImage` prop): the text, screenshots, metadata and logs in one image, for sharing without a reporting tool.
 - Draw and Navigate modes, color swatches, undo and clear.
 - Draggable bottom sheet that stays above the keyboard on iOS and Android, including edge-to-edge Android 15+.
 - Custom forms through the `feedbackForm` prop, with extra fields returned in `extra`.

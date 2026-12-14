@@ -37,3 +37,6 @@ export const TrashIcon = (p: IconProps) => (
 export const FeedbackIcon = (p: IconProps) => (
   <Icon {...p} d="M21 14a2 2 0 01-2 2H8l-4 4V6a2 2 0 012-2h13a2 2 0 012 2v8zM8.5 8.5h8M8.5 11.5h5" />
 );
+export const AddScreenshotIcon = (p: IconProps) => (
+  <Icon {...p} d="M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8zM12 10v6M9 13h6" />
+);

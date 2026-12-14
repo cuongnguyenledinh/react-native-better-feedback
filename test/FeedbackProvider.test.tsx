@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { captureRef } from 'react-native-view-shot';
 import {
   FeedbackProvider,
+  addBreadcrumb,
+  clearLogs,
   useFeedback,
   type FeedbackFormProps,
   type FeedbackProviderProps,
@@ -43,7 +45,10 @@ async function setup(props: Partial<FeedbackProviderProps> = {}) {
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 500)));
 const isClosed = () => screen.queryByLabelText('Close') === null;
 
-beforeEach(() => jest.mocked(captureRef).mockClear());
+beforeEach(() => {
+  jest.mocked(captureRef).mockClear();
+  clearLogs();
+});
 
 it('throws when useFeedback is used outside the provider', async () => {
   const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -71,11 +76,13 @@ it('submits the text and screenshot, then closes', async () => {
   await fireEvent.press(screen.getByText('Submit'));
 
   await settle();
-  expect(onFeedback).toHaveBeenCalledWith({
-    text: 'It broke',
-    screenshot: 'BASE64PNG',
-    extra: undefined,
-  });
+  expect(onFeedback).toHaveBeenCalledWith(
+    expect.objectContaining({
+      text: 'It broke',
+      screenshot: 'BASE64PNG',
+      extra: undefined,
+    }),
+  );
   expect(captureRef).toHaveBeenCalledWith(
     expect.anything(),
     expect.objectContaining({ result: 'base64', format: 'png' }),
@@ -129,11 +136,13 @@ it('renders a custom form and returns its extra fields', async () => {
     await fireEvent.press(screen.getByText('Submit'));
     await settle();
   });
-  expect(onFeedback).toHaveBeenCalledWith({
-    text: 'Dark mode please',
-    screenshot: 'BASE64PNG',
-    extra: { category: 'idea' },
-  });
+  expect(onFeedback).toHaveBeenCalledWith(
+    expect.objectContaining({
+      text: 'Dark mode please',
+      screenshot: 'BASE64PNG',
+      extra: { category: 'idea' },
+    }),
+  );
   expect(isClosed()).toBe(true);
 });
 
@@ -175,11 +184,13 @@ describe('side button', () => {
     await fireEvent.press(screen.getByText('Submit'));
     await settle();
 
-    expect(onButtonFeedback).toHaveBeenCalledWith({
-      text: 'Typo',
-      screenshot: 'BASE64PNG',
-      extra: undefined,
-    });
+    expect(onButtonFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: 'Typo',
+        screenshot: 'BASE64PNG',
+        extra: undefined,
+      }),
+    );
     expect(onFeedback).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Send feedback')).toBeTruthy();
   });
@@ -187,5 +198,186 @@ describe('side button', () => {
   it('uses the openFeedback string as its label', async () => {
     await setup({ button: { onFeedback: () => {} }, localization: { openFeedback: 'Feedback geben' } });
     expect(screen.getByLabelText('Feedback geben')).toBeTruthy();
+  });
+});
+
+describe('report contents', () => {
+  const submitEmpty = async () => {
+    await fireEvent.press(screen.getByText('Submit'));
+    await settle();
+  };
+
+  it('includes device metadata and values from the metadata prop', async () => {
+    const { onFeedback } = await setup({
+      metadata: async () => ({ appVersion: '2.1.0', screen: 'Home' }),
+    });
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await submitEmpty();
+
+    const { metadata } = onFeedback.mock.calls[0][0] as UserFeedback;
+    expect(metadata).toMatchObject({
+      platform: 'ios',
+      locale: 'en',
+      appVersion: '2.1.0',
+      screen: 'Home',
+    });
+    expect(typeof metadata.osVersion).toBe('string');
+    // App values with common names don't replace the built-in sizes.
+    expect(metadata.screenSize).toEqual(expect.objectContaining({ width: expect.any(Number) }));
+    expect(new Date(metadata.timestamp).getTime()).not.toBeNaN();
+  });
+
+  it('still submits when the metadata prop throws', async () => {
+    const { onFeedback } = await setup({
+      metadata: () => {
+        throw new Error('no user');
+      },
+    });
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await submitEmpty();
+
+    const { metadata } = onFeedback.mock.calls[0][0] as UserFeedback;
+    expect(metadata.metadataError).toBe('no user');
+  });
+
+  it('sends breadcrumbs, and console output only when enabled', async () => {
+    const spy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { onFeedback } = await setup();
+    addBreadcrumb('Opened settings', { tab: 'privacy' });
+    console.warn('not recorded');
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await submitEmpty();
+    spy.mockRestore();
+
+    const { logs } = onFeedback.mock.calls[0][0] as UserFeedback;
+    expect(logs).toEqual([
+      expect.objectContaining({
+        level: 'breadcrumb',
+        message: 'Opened settings',
+        data: { tab: 'privacy' },
+      }),
+    ]);
+  });
+
+  it('records console output with logs.console', async () => {
+    const spy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { onFeedback } = await setup({ logs: { console: true, maxEntries: 2 } });
+    console.warn('first');
+    console.warn('second', { code: 42 });
+    console.warn(new Error('third'));
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await submitEmpty();
+    // Still printed, not swallowed.
+    expect(spy).toHaveBeenCalledWith('first');
+    spy.mockRestore();
+
+    const { logs } = onFeedback.mock.calls[0][0] as UserFeedback;
+    expect(logs.map((l) => [l.level, l.message.split('\n')[0]])).toEqual([
+      ['warn', 'second {"code":42}'],
+      ['warn', 'Error: third'],
+    ]);
+  });
+
+  it('collects several screenshots with Add screenshot', async () => {
+    jest
+      .mocked(captureRef)
+      .mockResolvedValueOnce('SHOT1')
+      .mockResolvedValueOnce('SHOT2')
+      .mockResolvedValueOnce('SHOT3');
+    const { onFeedback } = await setup();
+    await fireEvent.press(screen.getByText('Give feedback'));
+
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('Add screenshot'));
+      await settle();
+    });
+    // Switches to navigate so the user can go to the next screen.
+    expect(screen.getByLabelText('Navigate')).toBeSelected();
+    expect(screen.getByText('1')).toBeTruthy();
+
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('Add screenshot'));
+      await settle();
+    });
+    await submitEmpty();
+
+    expect(onFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ screenshot: 'SHOT1', screenshots: ['SHOT1', 'SHOT2', 'SHOT3'] }),
+    );
+  });
+
+  it('stops offering Add screenshot at maxScreenshots', async () => {
+    await setup({ maxScreenshots: 2 });
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await act(async () => {
+      await fireEvent.press(screen.getByLabelText('Add screenshot'));
+      await settle();
+    });
+    expect(screen.getByLabelText('Add screenshot')).toBeDisabled();
+  });
+
+  it('hides Add screenshot when maxScreenshots is 1', async () => {
+    await setup({ maxScreenshots: 1 });
+    await fireEvent.press(screen.getByText('Give feedback'));
+    expect(screen.queryByLabelText('Add screenshot')).toBeNull();
+  });
+});
+
+describe('report image', () => {
+  it('is not created unless reportImage is set', async () => {
+    const { onFeedback } = await setup();
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await fireEvent.press(screen.getByText('Submit'));
+    await settle();
+    expect(captureRef).toHaveBeenCalledTimes(1);
+    expect(onFeedback.mock.calls[0][0]).not.toHaveProperty('reportImage');
+  });
+
+  it('renders text, screenshots, details and logs into one image', async () => {
+    jest.mocked(captureRef).mockResolvedValueOnce('SHOT').mockResolvedValueOnce('REPORT');
+    const { onFeedback } = await setup({
+      reportImage: true,
+      metadata: () => ({ appVersion: '3.0.0' }),
+    });
+    addBreadcrumb('Opened cart');
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await fireEvent.changeText(screen.getByPlaceholderText('Describe the problem or idea'), 'Price is wrong');
+    await fireEvent.press(screen.getByText('Submit'));
+
+    // The card is rendered off screen; wait for it, then let its screenshot load.
+    const card = await screen.findByText('Device');
+    expect(screen.getAllByText('Price is wrong').length).toBeGreaterThan(0);
+    expect(screen.getByText('Description')).toBeTruthy();
+    expect(screen.getByText('3.0.0')).toBeTruthy();
+    expect(screen.getByText(/\[breadcrumb\] Opened cart/)).toBeTruthy();
+    const shot = screen.getByTestId('feedback-report-screenshot');
+    expect(shot.props.source).toEqual({ uri: 'data:image/png;base64,SHOT' });
+    await fireEvent(shot, 'load');
+    await settle();
+
+    expect(card).not.toBeOnTheScreen();
+    expect(captureRef).toHaveBeenCalledTimes(2);
+    expect(onFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ screenshot: 'SHOT', reportImage: 'REPORT' }),
+    );
+  });
+
+  it('still sends the report if the image cannot be created', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest
+      .mocked(captureRef)
+      .mockResolvedValueOnce('SHOT')
+      .mockRejectedValueOnce(new Error('view-shot failed'));
+    const { onFeedback } = await setup({ reportImage: true });
+    await fireEvent.press(screen.getByText('Give feedback'));
+    await fireEvent.press(screen.getByText('Submit'));
+    await screen.findByText('Device');
+    await fireEvent(screen.getByTestId('feedback-report-screenshot'), 'load');
+    await settle();
+    warn.mockRestore();
+
+    expect(onFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ screenshot: 'SHOT', reportImage: undefined }),
+    );
   });
 });

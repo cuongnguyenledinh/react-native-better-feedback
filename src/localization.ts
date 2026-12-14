@@ -10,6 +10,7 @@ export const en: FeedbackLocalization = {
   clear: 'Clear',
   close: 'Close',
   openFeedback: 'Send feedback',
+  addScreenshot: 'Add screenshot',
 };
 
 /**
