@@ -70,6 +70,10 @@ function Home(props: {
       <Button title="Log a warning" onPress={() => console.warn('Something looks off', { count })} />
       <TextInput placeholder="Some app input" style={styles.input} />
       <View style={styles.row}>
+        <Text>Feedback button</Text>
+        <Switch value={feedback.isButtonVisible} onValueChange={feedback.setButtonVisible} />
+      </View>
+      <View style={styles.row}>
         <Text>Custom form</Text>
         <Switch value={props.custom} onValueChange={props.onCustomChange} />
       </View>

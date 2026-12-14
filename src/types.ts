@@ -171,6 +171,11 @@ export interface FeedbackButtonOptions {
   side?: FeedbackButtonSide;
   /** Where the button starts, from 0 (top) to 1 (bottom). Default `0.6`. */
   position?: number;
+  /**
+   * Whether the button shows. Default `true`. Change it to show or hide the
+   * button, or call `setButtonVisible()` from `useFeedback()`.
+   */
+  visible?: boolean;
 }
 
 export interface FeedbackController {
@@ -179,4 +184,11 @@ export interface FeedbackController {
   /** Close the feedback UI without submitting. */
   hide: () => void;
   isVisible: boolean;
+  /**
+   * Show or hide the side button (needs the provider's `button` prop). A later
+   * change to `button.visible` overrides it.
+   */
+  setButtonVisible: (visible: boolean) => void;
+  /** Whether the side button is set to show. Always false without the `button` prop. */
+  isButtonVisible: boolean;
 }

@@ -381,3 +381,60 @@ describe('report image', () => {
     );
   });
 });
+
+describe('side button visibility', () => {
+  function ButtonToggles() {
+    const feedback = useFeedback();
+    return (
+      <View>
+        <Text>Button visible: {String(feedback.isButtonVisible)}</Text>
+        <Button title="Show button" onPress={() => feedback.setButtonVisible(true)} />
+        <Button title="Hide button" onPress={() => feedback.setButtonVisible(false)} />
+      </View>
+    );
+  }
+
+  async function renderWith(button: FeedbackProviderProps['button']) {
+    const result = await render(
+      <FeedbackProvider locale="en" button={button}>
+        <ButtonToggles />
+      </FeedbackProvider>,
+    );
+    await fireEvent(result.root!, 'layout', layout);
+    return result;
+  }
+
+  it('is hidden with visible: false', async () => {
+    await renderWith({ onFeedback: () => {}, visible: false });
+    expect(screen.queryByLabelText('Send feedback')).toBeNull();
+    expect(screen.getByText('Button visible: false')).toBeTruthy();
+  });
+
+  it('can be shown and hidden from code', async () => {
+    await renderWith({ onFeedback: () => {}, visible: false });
+    await fireEvent.press(screen.getByText('Show button'));
+    expect(screen.getByLabelText('Send feedback')).toBeTruthy();
+    expect(screen.getByText('Button visible: true')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Hide button'));
+    expect(screen.queryByLabelText('Send feedback')).toBeNull();
+  });
+
+  it('follows changes to the visible prop', async () => {
+    const onFeedback = () => {};
+    const { rerender } = await renderWith({ onFeedback, visible: true });
+    expect(screen.getByLabelText('Send feedback')).toBeTruthy();
+
+    await rerender(
+      <FeedbackProvider locale="en" button={{ onFeedback, visible: false }}>
+        <ButtonToggles />
+      </FeedbackProvider>,
+    );
+    expect(screen.queryByLabelText('Send feedback')).toBeNull();
+  });
+
+  it('reports false without the button prop', async () => {
+    await renderWith(undefined);
+    expect(screen.getByText('Button visible: false')).toBeTruthy();
+  });
+});

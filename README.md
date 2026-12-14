@@ -67,7 +67,24 @@ To let users send feedback from any screen, turn on the side button. It's a smal
 <FeedbackProvider button={{ onFeedback: (fb) => uploadFeedback(fb) }}>
 ```
 
-The button hides while the feedback UI is open, so it never shows up in the screenshot. To hide it, for example in production builds, leave the `button` prop out.
+The button hides while the feedback UI is open, so it never shows up in the screenshot.
+
+**Showing and hiding it:**
+
+- `button={{ ..., visible: false }}` hides it. Drive it from your own state, such as a debug setting or a beta-only flag.
+- `useFeedback().setButtonVisible(true | false)` shows or hides it from anywhere: after a shake or a secret tap, or to keep it off a checkout screen. A later change to `button.visible` overrides it.
+- To remove it entirely, for example in production builds, leave the `button` prop out.
+
+```tsx
+function DebugSettings() {
+  const feedback = useFeedback();
+  return (
+    <Switch value={feedback.isButtonVisible} onValueChange={feedback.setButtonVisible} />
+  );
+}
+```
+
+While hidden, it keeps the place the user dragged it to.
 
 ### What's in a report
 
@@ -122,6 +139,8 @@ Logs are kept in memory only, up to `logs.maxEntries` (default 100), and are not
 | `show(onFeedback)` | Opens the feedback UI. `onFeedback(feedback: UserFeedback)` can be async. |
 | `hide()` | Closes it without submitting. |
 | `isVisible` | Whether the UI is open. |
+| `setButtonVisible(visible)` | Shows or hides the side button. |
+| `isButtonVisible` | Whether the side button is set to show. |
 
 ### Logs
 
@@ -156,7 +175,7 @@ Logs are kept in memory only, up to `logs.maxEntries` (default 100), and are not
 | `localization` | — | Overrides applied on top of the chosen translation. |
 | `feedbackForm` | text form | `ComponentType<FeedbackFormProps>`. See below. |
 | `screenshot` | `{ result: 'base64', format: 'png' }` | `{ result?: 'base64' \| 'tmpfile' \| 'data-uri', format?: 'png' \| 'jpg', quality?, pixelRatio? }` |
-| `button` | — | `{ onFeedback, side?: 'left' \| 'right', position? }`. Shows the side button. `side` defaults to `'right'`; `position` is where it starts, from 0 (top) to 1 (bottom), default `0.6`. |
+| `button` | — | `{ onFeedback, side?: 'left' \| 'right', position?, visible? }`. Shows the side button. `side` defaults to `'right'`; `position` is where it starts, from 0 (top) to 1 (bottom), default `0.6`; `visible: false` hides it. |
 | `metadata` | — | `() => Record<string, unknown>`, may be async. Merged into `metadata` on submit. If it throws, the report is still sent, with `metadataError`. |
 | `logs` | breadcrumbs only | `{ console?: boolean, maxEntries?: number }`. `console: true` records `console.log`, `info`, `warn`, `error` and `debug`. |
 | `reportImage` | `false` | Also create `reportImage`, one image with the whole report. |

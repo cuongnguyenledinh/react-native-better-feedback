@@ -460,6 +460,12 @@ export function FeedbackProvider({
     ];
   }, [geometry, progress]);
 
+  // The prop sets visibility; setButtonVisible() can change it until the prop changes.
+  const hasButton = !!button;
+  const buttonVisibleProp = button?.visible ?? true;
+  const [buttonVisible, setButtonVisible] = useState(buttonVisibleProp);
+  useEffect(() => setButtonVisible(buttonVisibleProp), [buttonVisibleProp]);
+
   const buttonRef = useRef(button);
   buttonRef.current = button;
   const openFromButton = useCallback(
@@ -468,8 +474,14 @@ export function FeedbackProvider({
   );
 
   const controller = useMemo<FeedbackController>(
-    () => ({ show, hide, isVisible: visible }),
-    [show, hide, visible],
+    () => ({
+      show,
+      hide,
+      isVisible: visible,
+      setButtonVisible,
+      isButtonVisible: hasButton && buttonVisible,
+    }),
+    [show, hide, visible, hasButton, buttonVisible],
   );
 
   const color = theme.drawColors[colorIndex] ?? theme.drawColors[0] ?? '#E53935';
@@ -543,7 +555,7 @@ export function FeedbackProvider({
             initialSide={button.side ?? 'right'}
             initialPosition={button.position ?? 0.6}
             onPress={openFromButton}
-            hidden={visible}
+            hidden={visible || !buttonVisible}
           />
         )}
 
